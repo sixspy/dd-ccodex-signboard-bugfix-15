@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from validators import is_legal_transition
+
 
 def assert_zone_risk_for_outdoor(zone_type: str, risk_level: int) -> None:
     if zone_type == "outdoor" and risk_level < 3:
@@ -12,6 +14,12 @@ def assert_zone_risk_for_outdoor(zone_type: str, risk_level: int) -> None:
 def assert_playlist_ready(status: str) -> None:
     if status != "ready":
         raise HTTPException(409, "仅可播清单可发布上屏")
+
+
+def assert_playlist_transition_legal(transition: str) -> None:
+    # BUGFIX-15 收口：非法过渡清单不得被发布引用（甲正式/乙影子双路共用）
+    if not is_legal_transition(transition):
+        raise HTTPException(409, "清单过渡方式非法，禁止发布引用")
 
 
 def assert_window_open(status: str) -> None:

@@ -19,12 +19,22 @@ def _enrich(row: dict) -> dict:
     return row
 
 
+def _with_refs(conn, row: dict) -> dict:
+    """跨表账实：素材被哪些清单条目引用（素材服务侧的假灯落点）。"""
+    row["playlist_refs"] = conn.execute(
+        "SELECT COUNT(*) c FROM playlist_items WHERE asset_id=?",
+        (row["id"],),
+    ).fetchone()["c"]
+    return _enrich(row)
+
+
 @router.get("")
 def list_assets(authorization: str | None = Header(default=None)):
     current_user(authorization)
     with connect() as conn:
         rows = rows_to_list(conn.execute("SELECT * FROM assets ORDER BY id DESC").fetchall())
-    return {"items": [_enrich(r) for r in rows]}
+        rows = [_with_refs(conn, r) for r in rows]
+    return {"items": rows}
 
 
 @router.get("/{asset_id}")
@@ -32,9 +42,10 @@ def get_asset(asset_id: int, authorization: str | None = Header(default=None)):
     current_user(authorization)
     with connect() as conn:
         row = conn.execute("SELECT * FROM assets WHERE id=?", (asset_id,)).fetchone()
-    if not row:
-        raise HTTPException(404, "素材不存在")
-    return _enrich(dict(row))
+        if not row:
+            raise HTTPException(404, "素材不存在")
+        row = _with_refs(conn, dict(row))
+    return row
 
 
 @router.post("")

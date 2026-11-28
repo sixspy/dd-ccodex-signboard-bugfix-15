@@ -30,5 +30,13 @@
     "transition": "fade",
     "loop": false,
     "owner": "admin"
+  },
+  {
+    "code": "pl_bad_slide_diag",
+    "title": "非法过渡假绿清单",
+    "status": "ready",
+    "transition": "slide_diag",
+    "loop": true,
+    "owner": "writer"
   }
 ]

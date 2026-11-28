@@ -104,3 +104,6 @@ TRANSITION_LABEL = {
     "slide_left": "左滑",
     "slide_up": "上滑",
 }
+
+# BUGFIX-15 收口：清单过渡枚举互斥（甲直写 / 乙影子升正 双路共用同一把锁）
+TRANSITION_MUTEX_NAME = "清单过渡枚举互斥"

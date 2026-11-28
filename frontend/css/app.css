@@ -87,6 +87,10 @@ th { color: var(--muted); font-weight: 600; }
 }
 .badge.warn { background: rgba(240,162,2,.15); color: var(--accent); }
 .badge.bad { background: rgba(255,107,107,.15); color: var(--danger); }
+.badge.ok { background: rgba(62,207,142,.15); color: var(--accent2); }
+.stat.stat-bad { border-color: var(--danger); background: rgba(255,107,107,.08); }
+.stat.stat-bad b { color: var(--danger); }
+button:disabled { opacity: .45; cursor: not-allowed; }
 .two-col { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; }
 @media (max-width: 960px) {
   .shell { grid-template-columns: 1fr; }

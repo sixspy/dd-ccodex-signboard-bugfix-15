@@ -2,12 +2,45 @@
 from __future__ import annotations
 
 import time
+from contextlib import contextmanager
 from fastapi import APIRouter, Header, HTTPException
 
 from auth import current_user, require_writer
 from db import connect
+from models import TRANSITION_MUTEX_NAME
 
 router = APIRouter(prefix="/api/locks", tags=["locks"])
+
+
+def transition_mutex_key(playlist_id: int) -> str:
+    return f"{TRANSITION_MUTEX_NAME}:playlist:{playlist_id}"
+
+
+@contextmanager
+def transition_mutex(playlist_id: int, holder: str):
+    """清单过渡枚举互斥：甲直写与乙影子升正共用同一把锁，败方只留痕。"""
+    key = transition_mutex_key(playlist_id)
+    try:
+        acquire(key, holder)
+    except HTTPException:
+        from audit_svc import write_audit, write_history
+        write_audit(
+            holder,
+            "playlist.transition_mutex.loser",
+            {"lock_key": key, "playlist_id": playlist_id},
+        )
+        write_history(
+            "playlist",
+            playlist_id,
+            "transition_mutex_loser",
+            f"未取得{TRANSITION_MUTEX_NAME}：{key}",
+            holder,
+        )
+        raise
+    try:
+        yield key
+    finally:
+        release(key, holder)
 
 
 def acquire(lock_key: str, holder: str, ttl_sec: int = 20) -> None:

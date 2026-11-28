@@ -70,8 +70,17 @@ def require_zone_type(zone_type: str) -> str:
 
 
 def require_transition(transition: str) -> str:
-    # BUGFIX-15 埋雷：过渡枚举白名单空跑
-    return (transition or "cut").strip() or "cut"
+    # BUGFIX-15 收口：过渡枚举白名单强制生效，非法值整笔拒写
+    value = (transition or "cut").strip() or "cut"
+    if value not in TRANSITION_KINDS:
+        raise HTTPException(400, "过渡方式不合法")
+    return value
+
+
+def is_legal_transition(transition: str | None) -> bool:
+    """读模型/发布闸共用的枚举判定，不抛异常。"""
+    value = (transition or "").strip()
+    return value in TRANSITION_KINDS
 
 
 def require_effect(effect: str) -> str:

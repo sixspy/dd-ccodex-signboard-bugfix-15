@@ -40,5 +40,11 @@
     "asset_code": "img_welcome",
     "seq": 2,
     "dwell_sec": 12
+  },
+  {
+    "playlist_code": "pl_bad_slide_diag",
+    "asset_code": "img_welcome",
+    "seq": 1,
+    "dwell_sec": 12
   }
 ]

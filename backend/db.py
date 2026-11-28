@@ -121,6 +121,16 @@ CREATE TABLE IF NOT EXISTS publish_shadows(
   created_at REAL NOT NULL,
   created_by TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS transition_shadows(
+  id INTEGER PRIMARY KEY,
+  playlist_id INTEGER NOT NULL REFERENCES playlists(id),
+  transition_draft TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at REAL NOT NULL,
+  created_by TEXT NOT NULL,
+  promoted_at REAL,
+  promoted_by TEXT
+);
 CREATE TABLE IF NOT EXISTS panic_events(
   id INTEGER PRIMARY KEY,
   screen_id INTEGER NOT NULL REFERENCES screens(id),

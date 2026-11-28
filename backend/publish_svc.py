@@ -8,8 +8,13 @@ from audit_svc import write_audit, write_history
 from auth import current_user, require_writer
 from db import connect, rows_to_list
 from locks import acquire, release
-from policies import assert_playlist_ready, assert_screen_online, assert_window_open
-from validators import require_positive_int, require_title
+from policies import (
+    assert_playlist_ready,
+    assert_playlist_transition_legal,
+    assert_screen_online,
+    assert_window_open,
+)
+from validators import is_legal_transition, require_positive_int, require_title
 
 router = APIRouter(prefix="/api/publish", tags=["publish"])
 
@@ -22,7 +27,8 @@ def list_official(authorization: str | None = Header(default=None)):
             conn.execute(
                 """
                 SELECT p.*, s.code screen_code, s.title screen_title,
-                       pl.code playlist_code, w.code window_code
+                       pl.code playlist_code, pl.transition playlist_transition,
+                       w.code window_code
                 FROM publications p
                 JOIN screens s ON s.id=p.screen_id
                 JOIN playlists pl ON pl.id=p.playlist_id
@@ -32,6 +38,8 @@ def list_official(authorization: str | None = Header(default=None)):
                 """
             ).fetchall()
         )
+        for r in rows:
+            r["playlist_transition_valid"] = is_legal_transition(r["playlist_transition"])
     return {"items": rows}
 
 
@@ -42,7 +50,8 @@ def list_shadows(authorization: str | None = Header(default=None)):
         rows = rows_to_list(
             conn.execute(
                 """
-                SELECT sh.*, s.code screen_code, pl.code playlist_code, w.code window_code
+                SELECT sh.*, s.code screen_code, pl.code playlist_code,
+                       pl.transition playlist_transition, w.code window_code
                 FROM publish_shadows sh
                 JOIN screens s ON s.id=sh.screen_id
                 JOIN playlists pl ON pl.id=sh.playlist_id
@@ -51,6 +60,8 @@ def list_shadows(authorization: str | None = Header(default=None)):
                 """
             ).fetchall()
         )
+        for r in rows:
+            r["playlist_transition_valid"] = is_legal_transition(r["playlist_transition"])
     return {"items": rows}
 
 
@@ -62,7 +73,8 @@ def _load_refs(conn, screen_id, playlist_id, window_id):
         raise HTTPException(404, "屏幕/清单/时段窗不存在")
     assert_screen_online(screen["status"])
     assert_playlist_ready(playlist["status"])
-    # BUGFIX-15 埋雷：非法过渡清单仍可被发布引用假绿
+    # BUGFIX-15 收口：非法过渡清单不得被发布引用，甲正式/乙影子双路同闸
+    assert_playlist_transition_legal(playlist["transition"])
     assert_window_open(window["status"])
     return screen, playlist, window
 

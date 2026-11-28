@@ -5,7 +5,7 @@ window.SB_VIEWS["publish-view"] = {
     <div>
       <div class="panel">
         <h2>发布上屏</h2>
-        <p class="lead">甲：正式事务直写；乙：影子草案再升正。两边不得混用。</p>
+        <p class="lead">甲：正式事务直写；乙：影子草案再升正。两边不得混用；非法过渡清单禁止引用。</p>
         <div class="row-form">
           <input v-model.number="form.screen_id" type="number" placeholder="屏幕ID" />
           <input v-model.number="form.playlist_id" type="number" placeholder="清单ID" />
@@ -14,7 +14,7 @@ window.SB_VIEWS["publish-view"] = {
         </div>
         <div class="row-form">
           <button class="primary" @click="official">正式发布（甲）</button>
-          <button class="ghost" @click="shadow">写影子草案（乙）</button>
+          <button class="ghost" @click="shadow">写影子发布草案（乙）</button>
           <input v-model.number="shadowId" type="number" placeholder="影子ID" />
           <button class="primary" @click="promote">升正影子</button>
         </div>
@@ -22,12 +22,34 @@ window.SB_VIEWS["publish-view"] = {
         <p v-if="msg">{{ msg }}</p>
       </div>
       <div class="panel">
+        <h3>可引用清单（过渡枚举闸）</h3>
+        <table>
+          <thead><tr><th>ID</th><th>编码</th><th>状态</th><th>过渡</th><th>枚举</th></tr></thead>
+          <tbody>
+            <tr v-for="p in playlists" :key="p.id">
+              <td>{{ p.id }}</td><td>{{ p.code }}</td><td>{{ p.status }}</td>
+              <td>{{ p.transition }}</td>
+              <td>
+                <span :class="p.transition_valid ? 'badge ok' : 'badge bad'">
+                  {{ p.transition_valid ? "可引用" : "禁引（非法枚举）" }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
         <h3>正式发布</h3>
         <table>
-          <thead><tr><th>ID</th><th>屏幕</th><th>清单</th><th>时段</th><th>版本</th><th>摘要</th></tr></thead>
+          <thead><tr><th>ID</th><th>屏幕</th><th>清单</th><th>过渡枚举</th><th>时段</th><th>版本</th><th>摘要</th></tr></thead>
           <tbody>
             <tr v-for="p in official" :key="p.id">
               <td>{{ p.id }}</td><td>{{ p.screen_code }}</td><td>{{ p.playlist_code }}</td>
+              <td>
+                <span :class="p.playlist_transition_valid ? 'badge ok' : 'badge bad'">
+                  {{ p.playlist_transition }}
+                </span>
+              </td>
               <td>{{ p.window_code }}</td><td>v{{ p.version }}</td><td>{{ p.summary }}</td>
             </tr>
           </tbody>
@@ -35,12 +57,18 @@ window.SB_VIEWS["publish-view"] = {
       </div>
     </div>
     <div class="panel">
-      <h3>影子草案</h3>
+      <h3>影子发布草案</h3>
       <table>
-        <thead><tr><th>ID</th><th>屏幕</th><th>状态</th><th>摘要</th></tr></thead>
+        <thead><tr><th>ID</th><th>屏幕</th><th>状态</th><th>过渡枚举</th><th>摘要</th></tr></thead>
         <tbody>
           <tr v-for="s in shadows" :key="s.id">
-            <td>{{ s.id }}</td><td>{{ s.screen_code }}</td><td>{{ s.status }}</td><td>{{ s.summary }}</td>
+            <td>{{ s.id }}</td><td>{{ s.screen_code }}</td><td>{{ s.status }}</td>
+            <td>
+              <span :class="s.playlist_transition_valid ? 'badge ok' : 'badge bad'">
+                {{ s.playlist_transition }}
+              </span>
+            </td>
+            <td>{{ s.summary }}</td>
           </tr>
         </tbody>
       </table>
@@ -49,7 +77,7 @@ window.SB_VIEWS["publish-view"] = {
   data() {
     return {
       form: { screen_id: 1, playlist_id: 1, window_id: 1, summary: "编排发布" },
-      shadowId: null, official: [], shadows: [], error: "", msg: ""
+      shadowId: null, official: [], shadows: [], playlists: [], error: "", msg: ""
     };
   },
   async mounted() { await this.reload(); },
@@ -57,9 +85,19 @@ window.SB_VIEWS["publish-view"] = {
     async reload() {
       this.official = (await SB.api("/api/publish/official")).items;
       this.shadows = (await SB.api("/api/publish/shadows")).items;
+      this.playlists = (await SB.api("/api/playlists")).items;
+    },
+    _guard() {
+      const target = this.playlists.find(p => p.id === this.form.playlist_id);
+      if (target && target.transition_valid === false) {
+        this.error = `清单 ${target.code} 过渡为非法枚举，禁止发布引用，请先校正`;
+        return false;
+      }
+      return true;
     },
     async official() {
       this.error = ""; this.msg = "";
+      if (!this._guard()) return;
       try {
         const r = await SB.api("/api/publish/official", { method: "POST", body: JSON.stringify(this.form) });
         this.msg = "正式发布完成 version=" + r.version; await this.reload();
@@ -67,6 +105,7 @@ window.SB_VIEWS["publish-view"] = {
     },
     async shadow() {
       this.error = ""; this.msg = "";
+      if (!this._guard()) return;
       try {
         const r = await SB.api("/api/publish/shadow", { method: "POST", body: JSON.stringify(this.form) });
         this.msg = "影子已写 id=" + r.id; this.shadowId = r.id; await this.reload();
